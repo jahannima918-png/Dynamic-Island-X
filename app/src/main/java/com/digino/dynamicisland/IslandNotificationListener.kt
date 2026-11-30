@@ -22,18 +22,50 @@ class IslandNotificationListener : NotificationListenerService() {
                 Notification.EXTRA_TEXT
             )?.toString() ?: ""
 
+        val category = n.category ?: ""
+
+        val media = category == Notification.CATEGORY_TRANSPORT
+        val call = category == Notification.CATEGORY_CALL
+
+        val packageName = sbn.packageName.lowercase()
+        val content = "$title $text".lowercase()
+
+        // Ignore VPN and permanent system notifications.
+        if (packageName.contains("vpn") ||
+            content.contains("vpn") ||
+            category == Notification.CATEGORY_SERVICE ||
+            category == Notification.CATEGORY_SYSTEM
+        ) {
+            return
+        }
+
+        // Ignore ongoing notifications except media and calls.
+        if ((n.flags and Notification.FLAG_ONGOING_EVENT) != 0 &&
+            !media && !call
+        ) {
+            return
+        }
+
         if (title.isBlank() && text.isBlank()) return
 
-        val media = n.category == Notification.CATEGORY_TRANSPORT
-
         val intent = Intent("com.digino.dynamicisland.EVENT").apply {
-            setPackage(packageName)
+            setPackage(this@IslandNotificationListener.packageName)
             putExtra("title", title)
             putExtra("text", text)
-            putExtra("package", sbn.packageName)
             putExtra("media", media)
+            putExtra("call", call)
         }
 
         sendBroadcast(intent)
+    }
+
+    override fun onNotificationRemoved(sbn: StatusBarNotification) {
+        if (sbn.notification.category == Notification.CATEGORY_TRANSPORT) {
+            val intent = Intent("com.digino.dynamicisland.CLEAR").apply {
+                setPackage(this@IslandNotificationListener.packageName)
+            }
+
+            sendBroadcast(intent)
+        }
     }
 }

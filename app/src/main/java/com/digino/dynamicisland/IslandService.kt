@@ -2,15 +2,14 @@ package com.digino.dynamicisland
 
 import android.app.*
 import android.content.*
-import android.graphics.Color
-import android.graphics.PixelFormat
-import android.graphics.Typeface
+import android.graphics.*
 import android.graphics.drawable.GradientDrawable
 import android.os.*
 import android.view.*
 import android.view.animation.DecelerateInterpolator
 import android.animation.ValueAnimator
 import android.widget.*
+import android.text.TextUtils
 
 class IslandService : Service() {
 
@@ -19,36 +18,31 @@ class IslandService : Service() {
     private lateinit var island: LinearLayout
     private lateinit var label: TextView
     private lateinit var detail: TextView
+    private lateinit var wave: WaveformView
 
     private var expanded = false
-    private var battery = 0
-    private var charging = false
     private var eventTitle = ""
     private var eventText = ""
     private var eventMedia = false
+    private var eventCall = false
 
     private val handler = Handler(Looper.getMainLooper())
 
-    private val batteryReceiver = object : BroadcastReceiver() {
-        override fun onReceive(context: Context?, intent: Intent?) {
-            val level = intent?.getIntExtra("level", 0) ?: 0
-            val scale = intent?.getIntExtra("scale", 100) ?: 100
-            battery = if (scale > 0) level * 100 / scale else level
-
-            val status = intent?.getIntExtra("status", -1) ?: -1
-            charging = status == 2 || status == 5
-
-            if (eventTitle.isEmpty()) updateBattery()
-        }
-    }
-
     private val eventReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
-            eventTitle = intent?.getStringExtra("title") ?: ""
-            eventText = intent?.getStringExtra("text") ?: ""
-            eventMedia = intent?.getBooleanExtra("media", false) ?: false
+            when (intent?.action) {
+                "com.digino.dynamicisland.EVENT" -> {
+                    eventTitle = intent.getStringExtra("title") ?: ""
+                    eventText = intent.getStringExtra("text") ?: ""
+                    eventMedia = intent.getBooleanExtra("media", false)
+                    eventCall = intent.getBooleanExtra("call", false)
+                    showEvent()
+                }
 
-            showEvent()
+                "com.digino.dynamicisland.CLEAR" -> {
+                    if (eventMedia) resetEvent()
+                }
+            }
         }
     }
 
@@ -60,25 +54,24 @@ class IslandService : Service() {
         createNotification()
         createIsland()
 
-        registerReceiver(
-            batteryReceiver,
-            IntentFilter(Intent.ACTION_BATTERY_CHANGED)
-        )
+        val filter = IntentFilter().apply {
+            addAction("com.digino.dynamicisland.EVENT")
+            addAction("com.digino.dynamicisland.CLEAR")
+        }
 
-        registerReceiver(
-            eventReceiver,
-            IntentFilter("com.digino.dynamicisland.EVENT"),
-            RECEIVER_NOT_EXPORTED
-        )
+        if (Build.VERSION.SDK_INT >= 33) {
+            registerReceiver(eventReceiver, filter, RECEIVER_NOT_EXPORTED)
+        } else {
+            registerReceiver(eventReceiver, filter)
+        }
     }
 
-    private fun dp(v: Int) =
+    private fun dp(v: Int): Int =
         (v * resources.displayMetrics.density).toInt()
 
     private fun createNotification() {
         val channel = "island_channel"
-        val manager =
-            getSystemService(NOTIFICATION_SERVICE) as NotificationManager
+        val manager = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
 
         manager.createNotificationChannel(
             NotificationChannel(
@@ -99,25 +92,46 @@ class IslandService : Service() {
 
     private fun createIsland() {
         val bg = GradientDrawable().apply {
-            setColor(Color.rgb(4, 4, 6))
+            setColor(Color.rgb(0, 0, 0))
             cornerRadius = dp(40).toFloat()
-            setStroke(dp(1), Color.rgb(75, 65, 45))
+            setStroke(dp(1), Color.rgb(95, 78, 48))
         }
 
         island = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
             background = bg
-            setPadding(dp(13), dp(7), dp(13), dp(7))
+            setPadding(dp(12), dp(5), dp(12), dp(5))
+        }
+
+        val topRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
         }
 
         label = TextView(this).apply {
             text = "DYNAMIC ISLAND"
-            textSize = 11f
+            textSize = 10f
             setTextColor(Color.rgb(225, 194, 125))
             gravity = Gravity.CENTER
             typeface = Typeface.DEFAULT_BOLD
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
         }
+
+        wave = WaveformView(this).apply {
+            visibility = View.GONE
+        }
+
+        topRow.addView(
+            label,
+            LinearLayout.LayoutParams(0, dp(22), 1f)
+        )
+
+        topRow.addView(
+            wave,
+            LinearLayout.LayoutParams(dp(35), dp(22))
+        )
 
         detail = TextView(this).apply {
             textSize = 12f
@@ -128,92 +142,113 @@ class IslandService : Service() {
             setPadding(0, dp(7), 0, dp(3))
         }
 
-        island.addView(label)
+        island.addView(topRow)
         island.addView(detail)
 
         island.setOnClickListener {
-            if (eventTitle.isNotEmpty()) {
-                toggleIsland()
-            } else {
-                toggleIsland()
-            }
+            toggleIsland()
         }
 
         params = WindowManager.LayoutParams(
-            dp(150),
+            dp(180),
             dp(38),
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
-            y = dp(5)
+            y = dp(-2)
+
+            if (Build.VERSION.SDK_INT >= 28) {
+                layoutInDisplayCutoutMode =
+                    WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+            }
         }
 
         wm.addView(island, params)
-        updateBattery()
-    }
-
-    private fun updateBattery() {
-        label.text = if (charging) {
-            "⚡ $battery%"
-        } else {
-            "● $battery%"
-        }
     }
 
     private fun showEvent() {
         if (eventTitle.isBlank() && eventText.isBlank()) return
 
-        expanded = true
+        handler.removeCallbacksAndMessages(null)
 
-        label.text = if (eventMedia) {
-            "♫  در حال پخش"
-        } else {
-            "●  اعلان جدید"
+        expanded = false
+
+        wave.visibility = if (eventMedia) View.VISIBLE else View.GONE
+
+        label.text = when {
+            eventMedia -> eventTitle.ifBlank { "در حال پخش" }
+            eventCall -> "☎ تماس ورودی"
+            else -> "● اعلان جدید"
         }
 
         detail.text = listOf(eventTitle, eventText)
             .filter { it.isNotBlank() }
+            .distinct()
             .joinToString("\n")
 
         detail.visibility = View.VISIBLE
-        animateSize(dp(280), dp(95))
 
+        animateSize(
+            dp(270),
+            dp(90)
+        )
+
+        expanded = true
+
+        if (!eventMedia) {
+            handler.postDelayed({
+                resetEvent()
+            }, if (eventCall) 12000 else 5000)
+        } else {
+            handler.postDelayed({
+                if (eventMedia) {
+                    expanded = false
+                    detail.visibility = View.GONE
+                    animateSize(dp(180), dp(38))
+                }
+            }, 4000)
+        }
+    }
+
+    private fun resetEvent() {
         handler.removeCallbacksAndMessages(null)
 
-        handler.postDelayed({
-            expanded = false
-            detail.visibility = View.GONE
-            updateBattery()
-            animateSize(dp(150), dp(38))
-        }, 5000)
+        eventTitle = ""
+        eventText = ""
+        eventMedia = false
+        eventCall = false
+        expanded = false
+
+        label.text = "DYNAMIC ISLAND"
+        detail.visibility = View.GONE
+        wave.visibility = View.GONE
+
+        animateSize(dp(180), dp(38))
     }
 
     private fun toggleIsland() {
         expanded = !expanded
 
-        detail.visibility =
-            if (expanded) View.VISIBLE else View.GONE
-
         if (expanded) {
-            if (eventTitle.isNotEmpty()) {
-                detail.text = "$eventTitle\n$eventText"
-            } else {
-                detail.text = if (charging) {
-                    "در حال شارژ\nباتری: $battery%"
-                } else {
-                    "وضعیت باتری: $battery%"
-                }
+            detail.text = when {
+                eventMedia -> "$eventTitle\n$eventText"
+                eventCall -> "$eventTitle\n$eventText"
+                eventTitle.isNotEmpty() -> "$eventTitle\n$eventText"
+                else -> "Dynamic Island X"
             }
+
+            detail.visibility = View.VISIBLE
+        } else {
+            detail.visibility = View.GONE
         }
 
-        if (!expanded) updateBattery()
-
         animateSize(
-            dp(if (expanded) 260 else 150),
-            dp(if (expanded) 85 else 38)
+            dp(if (expanded) 270 else 180),
+            dp(if (expanded) 90 else 38)
         )
     }
 
@@ -222,13 +257,17 @@ class IslandService : Service() {
         val oldH = params.height
 
         ValueAnimator.ofFloat(0f, 1f).apply {
-            duration = 300
+            duration = 280
             interpolator = DecelerateInterpolator()
 
             addUpdateListener {
                 val f = it.animatedValue as Float
-                params.width = (oldW + (width - oldW) * f).toInt()
-                params.height = (oldH + (height - oldH) * f).toInt()
+
+                params.width =
+                    (oldW + (width - oldW) * f).toInt()
+
+                params.height =
+                    (oldH + (height - oldH) * f).toInt()
 
                 try {
                     wm.updateViewLayout(island, params)
@@ -242,8 +281,9 @@ class IslandService : Service() {
     override fun onDestroy() {
         handler.removeCallbacksAndMessages(null)
 
-        try { unregisterReceiver(batteryReceiver) } catch (_: Exception) {}
-        try { unregisterReceiver(eventReceiver) } catch (_: Exception) {}
+        try {
+            unregisterReceiver(eventReceiver)
+        } catch (_: Exception) {}
 
         try {
             wm.removeView(island)
@@ -253,4 +293,54 @@ class IslandService : Service() {
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
+}
+
+class WaveformView(context: Context) : View(context) {
+
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.rgb(225, 194, 125)
+        strokeWidth = 3f
+        strokeCap = Paint.Cap.ROUND
+    }
+
+    private var phase = 0f
+
+    private val animator = ValueAnimator.ofFloat(0f, 6.28f).apply {
+        duration = 750
+        repeatCount = ValueAnimator.INFINITE
+        addUpdateListener {
+            phase = it.animatedValue as Float
+            invalidate()
+        }
+    }
+
+    init {
+        animator.start()
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
+
+        val count = 5
+        val spacing = width.toFloat() / (count + 1)
+
+        for (i in 0 until count) {
+            val x = spacing * (i + 1)
+            val h = 4f + 12f *
+                (0.5f + 0.5f * kotlin.math.sin(phase + i * 0.9f)).toFloat()
+
+            canvas.drawLine(
+                x,
+                height / 2f - h / 2f,
+                x,
+                height / 2f + h / 2f,
+                paint
+            )
+        }
+    }
+
+    override fun onDetachedFromWindow() {
+        animator.cancel()
+        super.onDetachedFromWindow()
+    }
 }
