@@ -64,7 +64,7 @@ class IslandService : Service() {
     }
 
     private fun createIsland() {
-        val background = GradientDrawable().apply {
+        val islandBg = GradientDrawable().apply {
             setColor(Color.BLACK)
             cornerRadius = 100f
             setStroke(1, Color.rgb(45, 45, 45))
@@ -73,7 +73,7 @@ class IslandService : Service() {
         island = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            background = background
+            setBackground(islandBg)
             setPadding(20, 10, 20, 10)
         }
 
