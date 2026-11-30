@@ -69,26 +69,66 @@ class IslandService : Service() {
     private fun dp(v: Int): Int =
         (v * resources.displayMetrics.density).toInt()
 
+
     private fun createNotification() {
-        val channel = "island_channel"
+        val channel = "island_lock_channel_v2"
         val manager =
             getSystemService(NOTIFICATION_SERVICE) as NotificationManager
 
         manager.createNotificationChannel(
             NotificationChannel(
                 channel,
-                "Dynamic Island X",
-                NotificationManager.IMPORTANCE_LOW
-            )
+                "Dynamic Island Lock Screen",
+                NotificationManager.IMPORTANCE_DEFAULT
+            ).apply {
+                description = "نمایش وضعیت داینامیک آیلند روی صفحه قفل"
+                lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+            }
         )
 
-        val notification = Notification.Builder(this, channel)
-            .setContentTitle("Dynamic Island X")
-            .setContentText("Island is active")
-            .setSmallIcon(android.R.drawable.ic_dialog_info)
-            .build()
+        startForeground(10, buildLockNotification(channel))
+    }
 
-        startForeground(10, notification)
+    private fun buildLockNotification(channel: String): Notification {
+        val title = when {
+            eventCall -> "☎ تماس ورودی"
+            eventMedia -> eventTitle.ifBlank { "در حال پخش موسیقی" }
+            eventTitle.isNotBlank() -> "اعلان جدید"
+            else -> "Dynamic Island فعال است"
+        }
+
+        val message = when {
+            eventMedia -> eventText
+            eventCall -> eventTitle
+            eventTitle.isNotBlank() -> eventTitle
+            else -> "آیلند آماده نمایش رویدادهاست"
+        }
+
+        return Notification.Builder(this, channel)
+            .setSmallIcon(android.R.drawable.ic_dialog_info)
+            .setContentTitle(title)
+            .setContentText(message)
+            .setStyle(Notification.BigTextStyle().bigText(message))
+            .setVisibility(Notification.VISIBILITY_PUBLIC)
+            .setCategory(
+                if (eventMedia) Notification.CATEGORY_TRANSPORT
+                else Notification.CATEGORY_SERVICE
+            )
+            .setOngoing(true)
+            .setShowWhen(false)
+            .setOnlyAlertOnce(true)
+            .setPriority(Notification.PRIORITY_DEFAULT)
+            .build()
+    }
+
+    private fun updateLockScreenNotification() {
+        val manager =
+            getSystemService(NOTIFICATION_SERVICE) as NotificationManager
+
+        manager.notify(
+            10,
+            buildLockNotification("island_lock_channel_v2")
+        )
     }
 
     private fun createIsland() {
@@ -187,6 +227,7 @@ class IslandService : Service() {
         }
 
         animateSize(dp(145), dp(34))
+        updateLockScreenNotification()
 
         if (!eventMedia) {
             handler.postDelayed({
@@ -207,6 +248,7 @@ class IslandService : Service() {
         label.text = ""
         detail.visibility = View.GONE
         wave.visibility = View.GONE
+        updateLockScreenNotification()
 
         animateSize(dp(145), dp(34))
     }
