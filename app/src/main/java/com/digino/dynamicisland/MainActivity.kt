@@ -73,7 +73,7 @@ class MainActivity : Activity() {
 
         root.addView(title)
         root.addView(subtitle)
-        root.addView(start)\n
+        root.addView(start)
         val notificationAccess = Button(this).apply {
             text = "فعال‌سازی دسترسی اعلان‌ها"
             setOnClickListener {
