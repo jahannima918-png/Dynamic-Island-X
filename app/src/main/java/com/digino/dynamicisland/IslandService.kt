@@ -94,15 +94,15 @@ class IslandService : Service() {
     private fun createIsland() {
         val bg = GradientDrawable().apply {
             setColor(Color.BLACK)
-            cornerRadius = dp(40).toFloat()
-            setStroke(dp(1), Color.rgb(95, 78, 48))
+            cornerRadius = dp(30).toFloat()
+            setStroke(dp(1), Color.rgb(85, 72, 48))
         }
 
         island = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
             background = bg
-            setPadding(dp(12), dp(5), dp(12), dp(5))
+            setPadding(dp(9), dp(3), dp(9), dp(3))
         }
 
         val row = LinearLayout(this).apply {
@@ -131,16 +131,16 @@ class IslandService : Service() {
 
         row.addView(
             wave,
-            LinearLayout.LayoutParams(dp(35), dp(22))
+            LinearLayout.LayoutParams(dp(30), dp(22))
         )
 
         detail = TextView(this).apply {
-            textSize = 12f
+            textSize = 11f
             setTextColor(Color.WHITE)
             gravity = Gravity.CENTER
             visibility = View.GONE
             maxLines = 2
-            setPadding(0, dp(7), 0, dp(3))
+            setPadding(0, dp(5), 0, dp(2))
         }
 
         island.addView(row)
@@ -151,8 +151,8 @@ class IslandService : Service() {
         }
 
         params = WindowManager.LayoutParams(
-            dp(180),
-            dp(38),
+            dp(145),
+            dp(34),
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                 WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
@@ -175,8 +175,9 @@ class IslandService : Service() {
         if (eventTitle.isBlank() && eventText.isBlank()) return
 
         handler.removeCallbacksAndMessages(null)
+        expanded = false
+        detail.visibility = View.GONE
 
-        expanded = true
         wave.visibility = if (eventMedia) View.VISIBLE else View.GONE
 
         label.text = when {
@@ -185,30 +186,12 @@ class IslandService : Service() {
             else -> "● اعلان جدید"
         }
 
-        detail.text = listOf(eventTitle, eventText)
-            .filter { it.isNotBlank() }
-            .distinct()
-            .joinToString("\n")
+        animateSize(dp(145), dp(34))
 
-        detail.visibility = View.VISIBLE
-        animateSize(dp(270), dp(90))
-
-        if (!eventMedia && !eventCall) {
-            handler.postDelayed({ resetEvent() }, 5000)
-        }
-
-        if (eventCall) {
-            handler.postDelayed({ resetEvent() }, 20000)
-        }
-
-        if (eventMedia) {
+        if (!eventMedia) {
             handler.postDelayed({
-                if (eventMedia) {
-                    expanded = false
-                    detail.visibility = View.GONE
-                    animateSize(dp(210), dp(38))
-                }
-            }, 5000)
+                if (!eventMedia) resetEvent()
+            }, if (eventCall) 5000 else 2500)
         }
     }
 
@@ -225,23 +208,22 @@ class IslandService : Service() {
         detail.visibility = View.GONE
         wave.visibility = View.GONE
 
-        animateSize(dp(180), dp(38))
+        animateSize(dp(145), dp(34))
     }
 
     private fun toggleIsland() {
+        if (eventTitle.isBlank() && eventText.isBlank()) return
+
         expanded = !expanded
 
         if (expanded) {
             detail.text = "$eventTitle\n$eventText"
             detail.visibility = View.VISIBLE
+            animateSize(dp(230), dp(75))
         } else {
             detail.visibility = View.GONE
+            animateSize(dp(145), dp(34))
         }
-
-        animateSize(
-            dp(if (expanded) 270 else 180),
-            dp(if (expanded) 90 else 38)
-        )
     }
 
     private fun animateSize(width: Int, height: Int) {
@@ -249,7 +231,7 @@ class IslandService : Service() {
         val oldH = params.height
 
         ValueAnimator.ofFloat(0f, 1f).apply {
-            duration = 280
+            duration = 220
             interpolator = DecelerateInterpolator()
 
             addUpdateListener {
@@ -286,7 +268,7 @@ class WaveformView(context: Context) : View(context) {
 
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.rgb(225, 194, 125)
-        strokeWidth = 3f
+        strokeWidth = 2.5f
         strokeCap = Paint.Cap.ROUND
     }
 
