@@ -39,11 +39,12 @@ class MainActivity : Activity() {
             text = "فعال‌سازی داینامیک آیلند"
             setOnClickListener {
                 if (!Settings.canDrawOverlays(this@MainActivity)) {
-                    val intent = Intent(
-                        Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                        Uri.parse("package:$packageName")
+                    startActivity(
+                        Intent(
+                            Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                            Uri.parse("package:$packageName")
+                        )
                     )
-                    startActivity(intent)
                 } else {
                     startForegroundService(
                         Intent(this@MainActivity, IslandService::class.java)
@@ -57,15 +58,26 @@ class MainActivity : Activity() {
             }
         }
 
+        val notificationAccess = Button(this).apply {
+            text = "فعال‌سازی دسترسی اعلان‌ها و موزیک"
+            setOnClickListener {
+                startActivity(
+                    Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS")
+                )
+            }
+        }
+
         val stop = Button(this).apply {
             text = "خاموش کردن داینامیک آیلند"
             setOnClickListener {
-                stopService(Intent(this@MainActivity, IslandService::class.java))
+                stopService(
+                    Intent(this@MainActivity, IslandService::class.java)
+                )
             }
         }
 
         val info = TextView(this).apply {
-            text = "\nDARIA BOND II\n\nنسخه 1.0\n\nبرای نمایش روی برنامه‌های دیگر، مجوز پنجره شناور را فعال کنید."
+            text = "\nDARIA BOND II\n\nنسخه جدید با پشتیبانی صفحه قفل و موزیک"
             textSize = 14f
             gravity = Gravity.CENTER
             setTextColor(Color.LTGRAY)
@@ -74,17 +86,7 @@ class MainActivity : Activity() {
         root.addView(title)
         root.addView(subtitle)
         root.addView(start)
-        val notificationAccess = Button(this).apply {
-            text = "فعال‌سازی دسترسی اعلان‌ها"
-            setOnClickListener {
-                startActivity(
-                    Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS")
-                )
-            }
-        }
-
         root.addView(notificationAccess)
-
         root.addView(stop)
         root.addView(info)
 

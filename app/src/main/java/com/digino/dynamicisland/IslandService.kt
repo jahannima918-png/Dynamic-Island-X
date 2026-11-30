@@ -71,7 +71,8 @@ class IslandService : Service() {
 
     private fun createNotification() {
         val channel = "island_channel"
-        val manager = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
+        val manager =
+            getSystemService(NOTIFICATION_SERVICE) as NotificationManager
 
         manager.createNotificationChannel(
             NotificationChannel(
@@ -92,7 +93,7 @@ class IslandService : Service() {
 
     private fun createIsland() {
         val bg = GradientDrawable().apply {
-            setColor(Color.rgb(0, 0, 0))
+            setColor(Color.BLACK)
             cornerRadius = dp(40).toFloat()
             setStroke(dp(1), Color.rgb(95, 78, 48))
         }
@@ -104,13 +105,13 @@ class IslandService : Service() {
             setPadding(dp(12), dp(5), dp(12), dp(5))
         }
 
-        val topRow = LinearLayout(this).apply {
+        val row = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
         }
 
         label = TextView(this).apply {
-            text = "DYNAMIC ISLAND"
+            text = ""
             textSize = 10f
             setTextColor(Color.rgb(225, 194, 125))
             gravity = Gravity.CENTER
@@ -123,12 +124,12 @@ class IslandService : Service() {
             visibility = View.GONE
         }
 
-        topRow.addView(
+        row.addView(
             label,
             LinearLayout.LayoutParams(0, dp(22), 1f)
         )
 
-        topRow.addView(
+        row.addView(
             wave,
             LinearLayout.LayoutParams(dp(35), dp(22))
         )
@@ -142,7 +143,7 @@ class IslandService : Service() {
             setPadding(0, dp(7), 0, dp(3))
         }
 
-        island.addView(topRow)
+        island.addView(row)
         island.addView(detail)
 
         island.setOnClickListener {
@@ -155,11 +156,11 @@ class IslandService : Service() {
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                 WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
-                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+                WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED,
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
-            y = dp(-2)
+            y = 0
 
             if (Build.VERSION.SDK_INT >= 28) {
                 layoutInDisplayCutoutMode =
@@ -175,8 +176,7 @@ class IslandService : Service() {
 
         handler.removeCallbacksAndMessages(null)
 
-        expanded = false
-
+        expanded = true
         wave.visibility = if (eventMedia) View.VISIBLE else View.GONE
 
         label.text = when {
@@ -191,26 +191,24 @@ class IslandService : Service() {
             .joinToString("\n")
 
         detail.visibility = View.VISIBLE
+        animateSize(dp(270), dp(90))
 
-        animateSize(
-            dp(270),
-            dp(90)
-        )
+        if (!eventMedia && !eventCall) {
+            handler.postDelayed({ resetEvent() }, 5000)
+        }
 
-        expanded = true
+        if (eventCall) {
+            handler.postDelayed({ resetEvent() }, 20000)
+        }
 
-        if (!eventMedia) {
-            handler.postDelayed({
-                resetEvent()
-            }, if (eventCall) 12000 else 5000)
-        } else {
+        if (eventMedia) {
             handler.postDelayed({
                 if (eventMedia) {
                     expanded = false
                     detail.visibility = View.GONE
-                    animateSize(dp(180), dp(38))
+                    animateSize(dp(210), dp(38))
                 }
-            }, 4000)
+            }, 5000)
         }
     }
 
@@ -223,7 +221,7 @@ class IslandService : Service() {
         eventCall = false
         expanded = false
 
-        label.text = "DYNAMIC ISLAND"
+        label.text = ""
         detail.visibility = View.GONE
         wave.visibility = View.GONE
 
@@ -234,13 +232,7 @@ class IslandService : Service() {
         expanded = !expanded
 
         if (expanded) {
-            detail.text = when {
-                eventMedia -> "$eventTitle\n$eventText"
-                eventCall -> "$eventTitle\n$eventText"
-                eventTitle.isNotEmpty() -> "$eventTitle\n$eventText"
-                else -> "Dynamic Island X"
-            }
-
+            detail.text = "$eventTitle\n$eventText"
             detail.visibility = View.VISIBLE
         } else {
             detail.visibility = View.GONE
@@ -281,13 +273,8 @@ class IslandService : Service() {
     override fun onDestroy() {
         handler.removeCallbacksAndMessages(null)
 
-        try {
-            unregisterReceiver(eventReceiver)
-        } catch (_: Exception) {}
-
-        try {
-            wm.removeView(island)
-        } catch (_: Exception) {}
+        try { unregisterReceiver(eventReceiver) } catch (_: Exception) {}
+        try { wm.removeView(island) } catch (_: Exception) {}
 
         super.onDestroy()
     }
@@ -327,7 +314,8 @@ class WaveformView(context: Context) : View(context) {
         for (i in 0 until count) {
             val x = spacing * (i + 1)
             val h = 4f + 12f *
-                (0.5f + 0.5f * kotlin.math.sin(phase + i * 0.9f)).toFloat()
+                (0.5f + 0.5f *
+                kotlin.math.sin(phase + i * 0.9f)).toFloat()
 
             canvas.drawLine(
                 x,
