@@ -73,7 +73,18 @@ class MainActivity : Activity() {
 
         root.addView(title)
         root.addView(subtitle)
-        root.addView(start)
+        root.addView(start)\n
+        val notificationAccess = Button(this).apply {
+            text = "فعال‌سازی دسترسی اعلان‌ها"
+            setOnClickListener {
+                startActivity(
+                    Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS")
+                )
+            }
+        }
+
+        root.addView(notificationAccess)
+
         root.addView(stop)
         root.addView(info)
 
